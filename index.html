@@ -36,7 +36,10 @@ fieldset.f{border:0;padding:0;margin:0 0 12px}
 #msg.ok{color:var(--ok)}#msg.err{color:var(--acc)}
 #secIns{margin-top:20px}#secIns h2{font-size:18px}
 .cnt{color:var(--mute);font-size:15px;font-weight:400}
-.ins{list-style:none;margin:0;padding:0}.ins li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.ins li:last-child{border:0}
+.ins{list-style:none;margin:0;padding:0}.ins li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.ins li:last-child{border:0}
+.del{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px}
+.del.sure{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.del:disabled{opacity:.5}
 </style>
 </head>
 <body>
@@ -70,6 +73,7 @@ fieldset.f{border:0;padding:0;margin:0 0 12px}
 {
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxC8nEZutO0BLZcHtw-_HatE3Ns6ydmQgwds8a4TAmQtI4mrzGz_AaUKcjRsYacBrgfOA/exec';
 const CHIAVE = '8Jzg4zwDJBUQNOQsnVoWMlrK';
+
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -80,9 +84,20 @@ $('oggi').textContent='Ospiti di oggi, '+it(today());
 const KEY='registro-'+today();
 let lista=[];try{lista=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
 const salvaLista=()=>{try{localStorage.setItem(KEY,JSON.stringify(lista))}catch(e){}};
+let armato=null;
+const invia=d=>fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({chiave:CHIAVE},d))});
+async function elimina(r,btn){
+  if(armato!==r.id){armato=r.id;mostraLista();setTimeout(()=>{if(armato===r.id){armato=null;mostraLista()}},4000);return}
+  armato=null;btn.disabled=true;btn.textContent='Elimino…';
+  try{await invia({azione:'elimina',id:r.id});lista=lista.filter(x=>x.id!==r.id);salvaLista();mostraLista();msg('Eliminato: '+r.nome+' '+r.cognome+'.','ok')}
+  catch(x){btn.disabled=false;mostraLista();msg('Non eliminato: controlla la connessione e riprova.','err')}
+}
 function mostraLista(){
   const ul=$('inseriti');ul.textContent='';
-  lista.slice().reverse().forEach(r=>{const li=document.createElement('li');const b=document.createElement('b');b.textContent=r.cognome+' '+r.nome;li.appendChild(b);li.appendChild(document.createTextNode(' · '+r.sesso+' · '+r.nascita+' · '+r.comune+' · '+r.nazionalita));ul.appendChild(li)});
+  lista.slice().reverse().forEach(r=>{
+    const li=document.createElement('li');const sp=document.createElement('span');const b=document.createElement('b');b.textContent=r.cognome+' '+r.nome;sp.appendChild(b);sp.appendChild(document.createTextNode(' · '+r.sesso+' · '+r.nascita+' · '+r.comune+' · '+r.nazionalita));li.appendChild(sp);
+    if(r.id){const btn=document.createElement('button');btn.type='button';btn.className='del'+(armato===r.id?' sure':'');btn.textContent=armato===r.id?'Conferma':'Elimina';btn.addEventListener('click',()=>elimina(r,btn));li.appendChild(btn)}
+    ul.appendChild(li)});
   $('nIns').textContent=lista.length;$('vuotoIns').hidden=lista.length>0;
 }
 mostraLista();
@@ -96,7 +111,8 @@ $('form').addEventListener('submit',async e=>{
   v.nascita=it(v.nascita);
   const btn=$('salva');btn.disabled=true;msg('Salvataggio…');
   try{
-    await fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({chiave:CHIAVE},v))});
+    v.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    await invia(v);
     msg('Salvato: '+v.nome+' '+v.cognome+'.','ok');
     lista.push(v);salvaLista();mostraLista();
     ['nome','cognome','nascita','comune'].forEach(k=>$(k).value='');
