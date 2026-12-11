@@ -40,6 +40,163 @@ fieldset.f{border:0;padding:0;margin:0 0 12px}
 .del{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px}
 .del.sure{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .del:disabled{opacity:.5}
+.ac{position:relative}
+.sug{position:absolute;left:0;right:0;top:72px;z-index:5;list-style:none;margin:0;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:300px;overflow-y:auto}
+.sug li{padding:12px 10px;border-radius:6px;cursor:pointer;font-size:16px}
+.sug li[aria-selected=true],.sug li:hover{background:var(--bg)}
+</style>
+</head>
+<body>
+<header class="top"><h1>Registro ospiti</h1><p class="oggi" id="oggi"></p></header>
+<main class="wrap">
+<section class="card">
+  <h2>Nuovo ospite</h2>
+  <form id="form" novalidate autocomplete="off">
+    <div class="two">
+      <div class="f"><label for="nome">Nome</label><input type="text" id="nome" required></div>
+      <div class="f"><label for="cognome">Cognome</label><input type="text" id="cognome" required></div>
+    </div>
+    <fieldset class="f"><legend>Sesso</legend>
+      <div class="sx"><label><input type="radio" name="sesso" value="M"> M</label><label><input type="radio" name="sesso" value="F"> F</label></div>
+    </fieldset>
+    <div class="f"><label for="nascita">Data di nascita</label><input type="date" id="nascita" required></div>
+    <div class="f ac"><label for="comune">Comune di nascita</label><input type="text" id="comune" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug" autocomplete="off" placeholder="Scrivi le prime lettere…"><ul id="sug" class="sug" role="listbox" hidden></ul><small>Scegli dalla lista, es. Bari (BA). Se è nato all'estero scegli lo Stato, es. Germania (Stato estero).</small></div>
+    <div class="f"><label for="naz">Nazionalità</label><input type="text" id="naz" list="nazioni" value="Italiana" required></div>
+    <datalist id="nazioni"><option value="Italiana"><option value="Tedesca"><option value="Francese"><option value="Austriaca"><option value="Svizzera"><option value="Olandese"><option value="Belga"><option value="Spagnola"><option value="Britannica"><option value="Polacca"><option value="Rumena"><option value="Statunitense"></datalist>
+    <button class="save" id="salva" type="submit">Salva ospite</button>
+    <p id="msg" role="status"></p>
+  </form>
+</section>
+<section class="card" id="secIns">
+  <h2>Inseriti oggi <span class="cnt">(<span id="nIns">0</span>)</span></h2>
+  <p class="cnt" id="vuotoIns">Nessun ospite inserito oggi da questo telefono.</p>
+  <ul id="inseriti" class="ins"></ul>
+</section>
+</main>
+<script>
+{
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxC8nEZutO0BLZcHtw-_HatE3Ns6ydmQgwds8a4TAmQtI4mrzGz_AaUKcjRsYacBrgfOA/exec';
+const CHIAVE = '8Jzg4zwDJBUQNOQsnVoWMlrK';
+
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const it=s=>{const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const cap=s=>s.trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+const msg=(t,cls)=>{const m=$('msg');m.textContent=t;m.className=cls||''};
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+let luoghi=[],chiavi=[],setLuoghi=null,att=-1;
+fetch('luoghi.json').then(r=>r.json()).then(a=>{luoghi=a;chiavi=a.map(s=>norm(s.replace(/\s*\([^)]*\)\s*$/,'')));setLuoghi=new Set(a)}).catch(()=>{});
+const sug=$('sug'),com=$('comune');
+function chiudi(){sug.hidden=true;sug.textContent='';com.setAttribute('aria-expanded','false');att=-1}
+function scegli(v){com.value=v;chiudi()}
+function cerca(){
+  const q=norm(com.value);if(!q||!luoghi.length){chiudi();return}
+  const inizio=[],dentro=[];
+  for(let i=0;i<chiavi.length;i++){const k=chiavi[i];if(k.startsWith(q))inizio.push(i);else if(k.includes(' '+q))dentro.push(i)}
+  const ord=(x,y)=>chiavi[x].length-chiavi[y].length||x-y;
+  const ris=inizio.sort(ord).concat(dentro.sort(ord)).slice(0,8);
+  sug.textContent='';att=-1;
+  if(!ris.length){chiudi();return}
+  ris.forEach(i=>{const li=document.createElement('li');li.setAttribute('role','option');li.textContent=luoghi[i];li.addEventListener('mousedown',e=>{e.preventDefault();scegli(luoghi[i])});sug.appendChild(li)});
+  sug.hidden=false;com.setAttribute('aria-expanded','true');
+}
+com.addEventListener('input',cerca);
+com.addEventListener('blur',()=>setTimeout(chiudi,150));
+com.addEventListener('keydown',e=>{
+  const items=[...sug.children];if(sug.hidden||!items.length)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();att=(att+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items.forEach((li,i)=>li.setAttribute('aria-selected',i===att))}
+  else if(e.key==='Enter'){e.preventDefault();scegli(items[att<0?0:att].textContent)}
+  else if(e.key==='Escape')chiudi();
+});
+$('oggi').textContent='Ospiti di oggi, '+it(today());
+const KEY='registro-'+today();
+let lista=[];try{lista=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
+const salvaLista=()=>{try{localStorage.setItem(KEY,JSON.stringify(lista))}catch(e){}};
+let armato=null;
+const invia=d=>fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({chiave:CHIAVE},d))});
+async function elimina(r,btn){
+  if(armato!==r.id){armato=r.id;mostraLista();setTimeout(()=>{if(armato===r.id){armato=null;mostraLista()}},4000);return}
+  armato=null;btn.disabled=true;btn.textContent='Elimino…';
+  try{await invia({azione:'elimina',id:r.id});lista=lista.filter(x=>x.id!==r.id);salvaLista();mostraLista();msg('Eliminato: '+r.nome+' '+r.cognome+'.','ok')}
+  catch(x){btn.disabled=false;mostraLista();msg('Non eliminato: controlla la connessione e riprova.','err')}
+}
+function mostraLista(){
+  const ul=$('inseriti');ul.textContent='';
+  lista.slice().reverse().forEach(r=>{
+    const li=document.createElement('li');const sp=document.createElement('span');const b=document.createElement('b');b.textContent=r.cognome+' '+r.nome;sp.appendChild(b);sp.appendChild(document.createTextNode(' · '+r.sesso+' · '+r.nascita+' · '+r.comune+' · '+r.nazionalita));li.appendChild(sp);
+    if(r.id){const btn=document.createElement('button');btn.type='button';btn.className='del'+(armato===r.id?' sure':'');btn.textContent=armato===r.id?'Conferma':'Elimina';btn.addEventListener('click',()=>elimina(r,btn));li.appendChild(btn)}
+    ul.appendChild(li)});
+  $('nIns').textContent=lista.length;$('vuotoIns').hidden=lista.length>0;
+}
+mostraLista();
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const sx=document.querySelector('input[name=sesso]:checked');
+  const v={nome:cap($('nome').value),cognome:cap($('cognome').value),sesso:sx?sx.value:'',nascita:$('nascita').value,comune:$('comune').value.trim().replace(/\s+/g,' '),nazionalita:cap($('naz').value)};
+  const manca=[['nome','Nome'],['cognome','Cognome'],['sesso','Sesso'],['nascita','Data di nascita'],['comune','Comune di nascita'],['nazionalita','Nazionalità']].filter(([k])=>!v[k]).map(([,l])=>l);
+  if(manca.length){msg('Manca: '+manca.join(', ')+'.','err');return}
+  if(v.nascita>today()){msg('La data di nascita è nel futuro.','err');return}
+  if(setLuoghi&&!setLuoghi.has(v.comune)){msg('Scegli il comune di nascita dalla lista (o lo Stato se è nato all\'estero).','err');com.focus();cerca();return}
+  v.nascita=it(v.nascita);
+  const btn=$('salva');btn.disabled=true;msg('Salvataggio…');
+  try{
+    v.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    await invia(v);
+    msg('Salvato: '+v.nome+' '+v.cognome+'.','ok');
+    lista.push(v);salvaLista();mostraLista();
+    ['nome','cognome','nascita','comune'].forEach(k=>$(k).value='');
+    document.querySelectorAll('input[name=sesso]').forEach(r=>r.checked=false);
+    $('naz').value='Italiana';$('nome').focus();
+  }catch(x){msg('Non salvato: controlla la connessione e riprova.','err')}
+  btn.disabled=false;
+});
+}
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Registro ospiti</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#121214);--card:light-dark(#fff,#1c1c20);--ink:light-dark(#18181b,#f1f1f3);--mute:light-dark(#62626b,#a2a2ad);--line:light-dark(#dedad2,#2e2e35);--acc:light-dark(#c2362b,#ff6b5e);--ok:light-dark(#1f7a4d,#5fd39a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{padding:24px max(4vw,16px) 4px;max-width:520px;margin:auto}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:800}
+.oggi{color:var(--mute);margin:6px 0 0;font-size:15px}
+.wrap{padding:12px max(4vw,16px) 48px;max-width:520px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+h2{font-size:20px;margin:0 0 14px;font-weight:700}
+.f{display:grid;gap:4px;margin-bottom:12px}
+.f label,.f legend{font-size:14px;font-weight:500}
+.f input[type=text],.f input[type=date]{height:46px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;width:100%}
+.f small{font-size:13px;color:var(--mute)}
+fieldset.f{border:0;padding:0;margin:0 0 12px}
+.sx{display:flex;gap:8px}
+.sx label{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--bg)}
+.sx input{accent-color:var(--acc);width:18px;height:18px}
+.sx label:has(input:checked){border-color:var(--ink);font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:420px){.two{grid-template-columns:1fr}}
+.save{width:100%;height:50px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:700;font-size:17px;cursor:pointer;margin-top:4px}
+.save:disabled{opacity:.5;cursor:default}
+#msg{min-height:22px;font-size:14px;margin:10px 0 0}
+#msg.ok{color:var(--ok)}#msg.err{color:var(--acc)}
+#secIns{margin-top:20px}#secIns h2{font-size:18px}
+.cnt{color:var(--mute);font-size:15px;font-weight:400}
+.ins{list-style:none;margin:0;padding:0}.ins li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.ins li:last-child{border:0}
+.del{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px}
+.del.sure{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.del:disabled{opacity:.5}
 </style>
 </head>
 <body>
