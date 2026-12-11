@@ -86,7 +86,7 @@ const cap=s=>s.trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[\s'’-])(\
 const msg=(t,cls)=>{const m=$('msg');m.textContent=t;m.className=cls||''};
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 let luoghi=[],chiavi=[],ita=[],setLuoghi=null,att=-1,forzato='';
-fetch('luoghi.json').then(r=>r.json()).then(a=>{luoghi=a;chiavi=a.map(s=>norm(s.replace(/\s*\([^)]*\)\s*$/,'')));ita=a.map(s=>/\([A-Z]{2}\)$/.test(s)?1:0);setLuoghi=new Set(a)}).catch(()=>{});
+fetch('luoghi.json?v=2').then(r=>r.json()).then(a=>{luoghi=a;chiavi=a.map(s=>norm(s.replace(/\s*\([^)]*\)\s*$/,'')));ita=a.map(s=>/\([A-Z]{2}\)$/.test(s)?1:0);setLuoghi=new Set(a)}).catch(()=>{});
 const sug=$('sug'),com=$('comune');
 function chiudi(){sug.hidden=true;sug.textContent='';com.setAttribute('aria-expanded','false');att=-1}
 function scegli(v){com.value=v;chiudi()}
