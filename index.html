@@ -60,7 +60,7 @@ fieldset.f{border:0;padding:0;margin:0 0 12px}
       <div class="sx"><label><input type="radio" name="sesso" value="M"> M</label><label><input type="radio" name="sesso" value="F"> F</label></div>
     </fieldset>
     <div class="f"><label for="nascita">Data di nascita</label><input type="date" id="nascita" required></div>
-    <div class="f ac"><label for="comune">Comune di nascita</label><input type="text" id="comune" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug" autocomplete="off" placeholder="Scrivi le prime lettere…"><ul id="sug" class="sug" role="listbox" hidden></ul><small>Scegli dalla lista, es. Bari (BA). Se è nato all'estero scegli lo Stato, es. Germania (Stato estero).</small></div>
+    <div class="f ac"><label for="comune">Comune di nascita</label><input type="text" id="comune" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug" autocomplete="off" placeholder="Scrivi le prime lettere…"><ul id="sug" class="sug" role="listbox" hidden></ul><small>Scrivi le prime lettere e scegli dalla lista, es. Bari (BA) o Innsbruck (Austria). Se una città estera non c'è, scrivila come sul documento.</small></div>
     <div class="f"><label for="naz">Nazionalità</label><input type="text" id="naz" list="nazioni" value="Italiana" required></div>
     <datalist id="nazioni"><option value="Italiana"><option value="Tedesca"><option value="Francese"><option value="Austriaca"><option value="Svizzera"><option value="Olandese"><option value="Belga"><option value="Spagnola"><option value="Britannica"><option value="Polacca"><option value="Rumena"><option value="Statunitense"></datalist>
     <button class="save" id="salva" type="submit">Salva ospite</button>
@@ -85,8 +85,8 @@ const it=s=>{const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const cap=s=>s.trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
 const msg=(t,cls)=>{const m=$('msg');m.textContent=t;m.className=cls||''};
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-let luoghi=[],chiavi=[],setLuoghi=null,att=-1;
-fetch('luoghi.json').then(r=>r.json()).then(a=>{luoghi=a;chiavi=a.map(s=>norm(s.replace(/\s*\([^)]*\)\s*$/,'')));setLuoghi=new Set(a)}).catch(()=>{});
+let luoghi=[],chiavi=[],ita=[],setLuoghi=null,att=-1,forzato='';
+fetch('luoghi.json').then(r=>r.json()).then(a=>{luoghi=a;chiavi=a.map(s=>norm(s.replace(/\s*\([^)]*\)\s*$/,'')));ita=a.map(s=>/\([A-Z]{2}\)$/.test(s)?1:0);setLuoghi=new Set(a)}).catch(()=>{});
 const sug=$('sug'),com=$('comune');
 function chiudi(){sug.hidden=true;sug.textContent='';com.setAttribute('aria-expanded','false');att=-1}
 function scegli(v){com.value=v;chiudi()}
@@ -94,7 +94,7 @@ function cerca(){
   const q=norm(com.value);if(!q||!luoghi.length){chiudi();return}
   const inizio=[],dentro=[];
   for(let i=0;i<chiavi.length;i++){const k=chiavi[i];if(k.startsWith(q))inizio.push(i);else if(k.includes(' '+q))dentro.push(i)}
-  const ord=(x,y)=>chiavi[x].length-chiavi[y].length||x-y;
+  const ord=(x,y)=>(ita[y]-ita[x])||chiavi[x].length-chiavi[y].length||x-y;
   const ris=inizio.sort(ord).concat(dentro.sort(ord)).slice(0,8);
   sug.textContent='';att=-1;
   if(!ris.length){chiudi();return}
@@ -137,7 +137,8 @@ $('form').addEventListener('submit',async e=>{
   const manca=[['nome','Nome'],['cognome','Cognome'],['sesso','Sesso'],['nascita','Data di nascita'],['comune','Comune di nascita'],['nazionalita','Nazionalità']].filter(([k])=>!v[k]).map(([,l])=>l);
   if(manca.length){msg('Manca: '+manca.join(', ')+'.','err');return}
   if(v.nascita>today()){msg('La data di nascita è nel futuro.','err');return}
-  if(setLuoghi&&!setLuoghi.has(v.comune)){msg('Scegli il comune di nascita dalla lista (o lo Stato se è nato all\'estero).','err');com.focus();cerca();return}
+  if(setLuoghi&&!setLuoghi.has(v.comune)&&forzato!==v.comune){forzato=v.comune;msg('«'+v.comune+'» non è nella lista. Se è una città estera scritta come sul documento, premi di nuovo Salva ospite.','err');return}
+  forzato='';
   v.nascita=it(v.nascita);
   const btn=$('salva');btn.disabled=true;msg('Salvataggio…');
   try{
