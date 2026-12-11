@@ -61,8 +61,7 @@ fieldset.f{border:0;padding:0;margin:0 0 12px}
     </fieldset>
     <div class="f"><label for="nascita">Data di nascita</label><input type="date" id="nascita" required></div>
     <div class="f ac"><label for="comune">Comune di nascita</label><input type="text" id="comune" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug" autocomplete="off" placeholder="Scrivi le prime lettere…"><ul id="sug" class="sug" role="listbox" hidden></ul><small>Scrivi le prime lettere e scegli dalla lista, es. Bari (BA) o Innsbruck (Austria). Se una città estera non c'è, scrivila come sul documento.</small></div>
-    <div class="f"><label for="naz">Nazionalità</label><input type="text" id="naz" list="nazioni" value="Italiana" required></div>
-    <datalist id="nazioni"><option value="Italiana"><option value="Tedesca"><option value="Francese"><option value="Austriaca"><option value="Svizzera"><option value="Olandese"><option value="Belga"><option value="Spagnola"><option value="Britannica"><option value="Polacca"><option value="Rumena"><option value="Statunitense"></datalist>
+    <div class="f ac"><label for="naz">Nazionalità</label><input type="text" id="naz" value="Italiana" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugN" autocomplete="off" placeholder="Scrivi le prime lettere…"><ul id="sugN" class="sug" role="listbox" hidden></ul><small>Es. Tedesca, Francese, Olandese</small></div>
     <button class="save" id="salva" type="submit">Salva ospite</button>
     <p id="msg" role="status"></p>
   </form>
@@ -85,30 +84,40 @@ const it=s=>{const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const cap=s=>s.trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
 const msg=(t,cls)=>{const m=$('msg');m.textContent=t;m.className=cls||''};
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-let luoghi=[],chiavi=[],ita=[],setLuoghi=null,att=-1,forzato='';
-fetch('luoghi.json?v=2').then(r=>r.json()).then(a=>{luoghi=a;chiavi=a.map(s=>norm(s.replace(/\s*\([^)]*\)\s*$/,'')));ita=a.map(s=>/\([A-Z]{2}\)$/.test(s)?1:0);setLuoghi=new Set(a)}).catch(()=>{});
-const sug=$('sug'),com=$('comune');
-function chiudi(){sug.hidden=true;sug.textContent='';com.setAttribute('aria-expanded','false');att=-1}
-function scegli(v){com.value=v;chiudi()}
-function cerca(){
-  const q=norm(com.value);if(!q||!luoghi.length){chiudi();return}
-  const inizio=[],dentro=[];
-  for(let i=0;i<chiavi.length;i++){const k=chiavi[i];if(k.startsWith(q))inizio.push(i);else if(k.includes(' '+q))dentro.push(i)}
-  const ord=(x,y)=>(ita[y]-ita[x])||chiavi[x].length-chiavi[y].length||x-y;
-  const ris=inizio.sort(ord).concat(dentro.sort(ord)).slice(0,8);
-  sug.textContent='';att=-1;
-  if(!ris.length){chiudi();return}
-  ris.forEach(i=>{const li=document.createElement('li');li.setAttribute('role','option');li.textContent=luoghi[i];li.addEventListener('mousedown',e=>{e.preventDefault();scegli(luoghi[i])});sug.appendChild(li)});
-  sug.hidden=false;com.setAttribute('aria-expanded','true');
+const NAZ="Afghana,Albanese,Algerina,Andorrana,Angolana,Apolide,Argentina,Armena,Australiana,Austriaca,Azera,Bahreinita,Bangladese,Belga,Beninese,Bhutanese,Bielorussa,Birmana,Boliviana,Bosniaca,Botswana,Brasiliana,Britannica,Bulgara,Burkinabé,Burundese,Cambogiana,Camerunense,Canadese,Capoverdiana,Ceca,Ciadiana,Cilena,Cinese,Cipriota,Colombiana,Congolese,Costaricana,Croata,Cubana,Danese,Dominicana,Ecuadoriana,Egiziana,Emiratina,Eritrea,Estone,Etiope,Filippina,Finlandese,Francese,Gabonese,Gambiana,Georgiana,Ghanese,Giamaicana,Giapponese,Gibutiana,Giordana,Greca,Guatemalteca,Guineana,Haitiana,Honduregna,Indiana,Indonesiana,Inglese,Irachena,Iraniana,Irlandese,Islandese,Israeliana,Italiana,Ivoriana,Kazaka,Keniota,Kirghisa,Kosovara,Kuwaitiana,Laotiana,Lettone,Libanese,Liberiana,Libica,Liechtensteinese,Lituana,Lussemburghese,Macedone,Malawiana,Maldiviana,Malese,Malgascia,Maliana,Maltese,Marocchina,Mauritana,Mauriziana,Messicana,Moldava,Monegasca,Mongola,Montenegrina,Mozambicana,Namibiana,Nepalese,Neozelandese,Nicaraguense,Nigeriana,Nigerina,Nordcoreana,Norvegese,Olandese,Omanita,Pakistana,Palestinese,Panamense,Papuana,Paraguaiana,Peruviana,Polacca,Portoghese,Qatariota,Ruandese,Rumena,Russa,Salvadoregna,Sammarinese,Saudita,Senegalese,Serba,Sierraleonese,Singaporiana,Siriana,Slovacca,Slovena,Somala,Spagnola,Srilankese,Statunitense,Sudafricana,Sudanese,Sudcoreana,Surinamese,Svedese,Svizzera,Tagika,Taiwanese,Tedesca,Tanzaniana,Thailandese,Togolese,Tunisina,Turca,Turkmena,Ucraina,Ugandese,Ungherese,Uruguaiana,Uzbeka,Vaticana,Venezuelana,Vietnamita,Yemenita,Zambiana,Zimbabwese".split(',');
+function ac(inp,ul,dati){
+  let att=-1;
+  const chiudi=()=>{ul.hidden=true;ul.textContent='';inp.setAttribute('aria-expanded','false');att=-1};
+  const scegli=v=>{inp.value=v;chiudi()};
+  function cerca(){
+    const d=dati();const q=norm(inp.value);if(!q||!d.voci.length){chiudi();return}
+    const inizio=[],dentro=[];
+    for(let i=0;i<d.chiavi.length;i++){const k=d.chiavi[i];if(k.startsWith(q))inizio.push(i);else if(k.includes(' '+q))dentro.push(i)}
+    const ord=(x,y)=>(d.pri[y]-d.pri[x])||d.chiavi[x].length-d.chiavi[y].length||x-y;
+    const ris=inizio.sort(ord).concat(dentro.sort(ord)).slice(0,8);
+    ul.textContent='';att=-1;
+    if(!ris.length){chiudi();return}
+    ris.forEach(i=>{const li=document.createElement('li');li.setAttribute('role','option');li.textContent=d.voci[i];li.addEventListener('mousedown',e=>{e.preventDefault();scegli(d.voci[i])});ul.appendChild(li)});
+    ul.hidden=false;inp.setAttribute('aria-expanded','true');
+  }
+  inp.addEventListener('input',cerca);
+  inp.addEventListener('focus',()=>{if(inp.value)inp.select()});
+  inp.addEventListener('blur',()=>setTimeout(chiudi,150));
+  inp.addEventListener('keydown',e=>{
+    const items=[...ul.children];if(ul.hidden||!items.length)return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();att=(att+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items.forEach((li,i)=>li.setAttribute('aria-selected',i===att))}
+    else if(e.key==='Enter'){e.preventDefault();scegli(items[att<0?0:att].textContent)}
+    else if(e.key==='Escape')chiudi();
+  });
+  return cerca;
 }
-com.addEventListener('input',cerca);
-com.addEventListener('blur',()=>setTimeout(chiudi,150));
-com.addEventListener('keydown',e=>{
-  const items=[...sug.children];if(sug.hidden||!items.length)return;
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();att=(att+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items.forEach((li,i)=>li.setAttribute('aria-selected',i===att))}
-  else if(e.key==='Enter'){e.preventDefault();scegli(items[att<0?0:att].textContent)}
-  else if(e.key==='Escape')chiudi();
-});
+const L={voci:[],chiavi:[],pri:[],set:null};
+fetch('luoghi.json?v=2').then(r=>r.json()).then(a=>{L.voci=a;L.chiavi=a.map(s=>norm(s.replace(/\s*\([^)]*\)\s*$/,'')));L.pri=a.map(s=>/\([A-Z]{2}\)$/.test(s)?1:0);L.set=new Set(a)}).catch(()=>{});
+const N={voci:NAZ,chiavi:NAZ.map(norm),pri:NAZ.map(s=>s==='Italiana'?1:0),set:new Set(NAZ)};
+const com=$('comune'),naz=$('naz');
+const cerca=ac(com,$('sug'),()=>L);
+ac(naz,$('sugN'),()=>N);
+let forzato='',forzatoN='';
 $('oggi').textContent='Ospiti di oggi, '+it(today());
 const KEY='registro-'+today();
 let lista=[];try{lista=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
@@ -133,12 +142,14 @@ mostraLista();
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
   const sx=document.querySelector('input[name=sesso]:checked');
-  const v={nome:cap($('nome').value),cognome:cap($('cognome').value),sesso:sx?sx.value:'',nascita:$('nascita').value,comune:$('comune').value.trim().replace(/\s+/g,' '),nazionalita:cap($('naz').value)};
+  const v={nome:cap($('nome').value),cognome:cap($('cognome').value),sesso:sx?sx.value:'',nascita:$('nascita').value,comune:$('comune').value.trim().replace(/\s+/g,' '),nazionalita:$('naz').value.trim().replace(/\s+/g,' ')};
   const manca=[['nome','Nome'],['cognome','Cognome'],['sesso','Sesso'],['nascita','Data di nascita'],['comune','Comune di nascita'],['nazionalita','Nazionalità']].filter(([k])=>!v[k]).map(([,l])=>l);
   if(manca.length){msg('Manca: '+manca.join(', ')+'.','err');return}
   if(v.nascita>today()){msg('La data di nascita è nel futuro.','err');return}
-  if(setLuoghi&&!setLuoghi.has(v.comune)&&forzato!==v.comune){forzato=v.comune;msg('«'+v.comune+'» non è nella lista. Se è una città estera scritta come sul documento, premi di nuovo Salva ospite.','err');return}
+  if(L.set&&!L.set.has(v.comune)&&forzato!==v.comune){forzato=v.comune;msg('«'+v.comune+'» non è nella lista. Se è una città estera scritta come sul documento, premi di nuovo Salva ospite.','err');return}
   forzato='';
+  if(!N.set.has(v.nazionalita)&&forzatoN!==v.nazionalita){forzatoN=v.nazionalita;msg('«'+v.nazionalita+'» non è nella lista delle nazionalità. Se è giusta così, premi di nuovo Salva ospite.','err');return}
+  forzatoN='';
   v.nascita=it(v.nascita);
   const btn=$('salva');btn.disabled=true;msg('Salvataggio…');
   try{
