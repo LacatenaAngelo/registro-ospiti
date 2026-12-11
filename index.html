@@ -10,6 +10,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#121214);--card:light-dark(#fff,#1c1c20);--ink:light-dark(#18181b,#f1f1f3);--mute:light-dark(#62626b,#a2a2ad);--line:light-dark(#dedad2,#2e2e35);--acc:light-dark(#c2362b,#ff6b5e);--ok:light-dark(#1f7a4d,#5fd39a)}
 *{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -21,15 +22,19 @@ h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:800}
 h2{font-size:20px;margin:0 0 14px;font-weight:700}
 .f{display:grid;gap:4px;margin-bottom:12px}
 .f label,.f legend{font-size:14px;font-weight:500}
-.f input[type=text],.f input[type=date]{height:46px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;width:100%}
+.f input[type=text],.f input[type=date]{height:48px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;width:100%;max-width:100%;color:var(--ink)}
+.f input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;text-align:left;line-height:48px}
+.f input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.2em}
+.f input[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointer}
 .f small{font-size:13px;color:var(--mute)}
-fieldset.f{border:0;padding:0;margin:0 0 12px}
+fieldset.f{border:0;padding:0;margin:0 0 12px;min-width:0}
+legend{padding:0}
 .sx{display:flex;gap:8px}
 .sx label{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--bg)}
 .sx input{accent-color:var(--acc);width:18px;height:18px}
 .sx label:has(input:checked){border-color:var(--ink);font-weight:700}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media(max-width:420px){.two{grid-template-columns:1fr}}
+@media(max-width:400px){.two{grid-template-columns:1fr;gap:0}.card{padding:16px}.wrap,.top{padding-left:12px;padding-right:12px}h1{font-size:28px}}
 .save{width:100%;height:50px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:700;font-size:17px;cursor:pointer;margin-top:4px}
 .save:disabled{opacity:.5;cursor:default}
 #msg{min-height:22px;font-size:14px;margin:10px 0 0}
@@ -37,11 +42,13 @@ fieldset.f{border:0;padding:0;margin:0 0 12px}
 #secIns{margin-top:20px}#secIns h2{font-size:18px}
 .cnt{color:var(--mute);font-size:15px;font-weight:400}
 .ins{list-style:none;margin:0;padding:0}.ins li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.ins li:last-child{border:0}
+.ins li span{overflow-wrap:anywhere}
+@media(min-width:960px){.top{max-width:1040px}.wrap{max-width:1040px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}#secIns{margin-top:0;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
 .del{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:14px}
 .del.sure{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .del:disabled{opacity:.5}
-.ac{position:relative}
-.sug{position:absolute;left:0;right:0;top:72px;z-index:5;list-style:none;margin:0;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:300px;overflow-y:auto}
+.rel{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;list-style:none;margin:0;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:300px;overflow-y:auto}
 .sug li{padding:12px 10px;border-radius:6px;cursor:pointer;font-size:16px}
 .sug li[aria-selected=true],.sug li:hover{background:var(--bg)}
 </style>
@@ -53,15 +60,15 @@ fieldset.f{border:0;padding:0;margin:0 0 12px}
   <h2>Nuovo ospite</h2>
   <form id="form" novalidate autocomplete="off">
     <div class="two">
-      <div class="f"><label for="nome">Nome</label><input type="text" id="nome" required></div>
-      <div class="f"><label for="cognome">Cognome</label><input type="text" id="cognome" required></div>
+      <div class="f"><label for="nome">Nome</label><input type="text" id="nome" required autocapitalize="words" autocomplete="off"></div>
+      <div class="f"><label for="cognome">Cognome</label><input type="text" id="cognome" required autocapitalize="words" autocomplete="off"></div>
     </div>
     <fieldset class="f"><legend>Sesso</legend>
       <div class="sx"><label><input type="radio" name="sesso" value="M"> M</label><label><input type="radio" name="sesso" value="F"> F</label></div>
     </fieldset>
     <div class="f"><label for="nascita">Data di nascita</label><input type="date" id="nascita" required></div>
-    <div class="f ac"><label for="comune">Comune di nascita</label><input type="text" id="comune" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug" autocomplete="off" placeholder="Scrivi le prime lettere…"><ul id="sug" class="sug" role="listbox" hidden></ul><small>Scrivi le prime lettere e scegli dalla lista, es. Bari (BA) o Innsbruck (Austria). Se una città estera non c'è, scrivila come sul documento.</small></div>
-    <div class="f ac"><label for="naz">Nazionalità</label><input type="text" id="naz" value="Italiana" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugN" autocomplete="off" placeholder="Scrivi le prime lettere…"><ul id="sugN" class="sug" role="listbox" hidden></ul><small>Es. Tedesca, Francese, Olandese</small></div>
+    <div class="f ac"><label for="comune">Comune di nascita</label><div class="rel"><input type="text" id="comune" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug" autocomplete="off" autocapitalize="words" placeholder="Scrivi le prime lettere…"><ul id="sug" class="sug" role="listbox" hidden></ul></div><small>Scrivi le prime lettere e scegli dalla lista, es. Bari (BA) o Innsbruck (Austria). Se una città estera non c'è, scrivila come sul documento.</small></div>
+    <div class="f ac"><label for="naz">Nazionalità</label><div class="rel"><input type="text" id="naz" value="Italiana" required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugN" autocomplete="off" autocapitalize="words" placeholder="Scrivi le prime lettere…"><ul id="sugN" class="sug" role="listbox" hidden></ul></div><small>Es. Tedesca, Francese, Olandese</small></div>
     <button class="save" id="salva" type="submit">Salva ospite</button>
     <p id="msg" role="status"></p>
   </form>
